@@ -37,7 +37,11 @@ class Claude:
         last_err = None
         for attempt in range(2):
             msg = self.client.messages.create(
-                model=self.model, max_tokens=max_tokens, system=system,
+                # Los modelos actuales piensan por defecto y ese pensamiento cuenta
+                # dentro de max_tokens: effort bajo = más barato, y margen extra
+                # para que el JSON no se corte.
+                model=self.model, max_tokens=max_tokens + 4000, system=system,
+                output_config={"effort": "low"},
                 messages=[{"role": "user", "content": content}],
             )
             text = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")

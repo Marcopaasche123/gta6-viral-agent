@@ -1,4 +1,4 @@
-anthropic>=0.40
+anthropic>=0.75
 apify-client>=1.7
 yt-dlp>=2025.1.1
 imageio-ffmpeg>=0.5
