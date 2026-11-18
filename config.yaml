@@ -1,0 +1,47 @@
+# ---------------------------------------------------------------
+# Configuración del nicho. Edita libremente.
+# ---------------------------------------------------------------
+niche: "GTA 6"
+context: >
+  GTA 6 (Grand Theft Auto VI) salió el 19 de noviembre de 2026.
+  El creador publica clips cortos en español e inglés en TikTok, YouTube Shorts e
+  Instagram Reels, y participa en campañas de clipping (Whop Content Rewards).
+
+days_back: 14            # solo videos publicados en los últimos N días
+max_duration_sec: 180    # ignora videos más largos (no son short-form)
+
+languages: [es, en]
+
+tiktok:
+  enabled: true
+  actor: "clockworks/tiktok-scraper"
+  hashtags: [gta6, gtavi, gta6gameplay, gta6news, gta6espanol, gta6español, gtavigameplay]
+  search_queries: ["gta 6", "gta 6 español", "gta 6 gameplay", "gta 6 secretos", "gta 6 easter egg"]
+  results_per_query: 40
+  extra_input: {}        # parámetros adicionales para el actor de Apify
+
+instagram:
+  enabled: true
+  actor: "apify/instagram-hashtag-scraper"
+  hashtags: [gta6, gtavi, gta6gameplay, gta6memes, gta6espanol]
+  results_per_hashtag: 40
+  enrich_followers: true # consulta seguidores de los autores top (gasta un poco más de crédito)
+  profile_actor: "apify/instagram-profile-scraper"
+  extra_input: {resultsType: "reels"}
+
+youtube:
+  enabled: true          # gratis: usa yt-dlp, no Apify
+  hashtags: [gta6, gtavi, gta6gameplay]
+  search_queries: ["gta 6 shorts", "gta 6 español shorts", "gta 6 gameplay shorts"]
+  results_per_query: 40
+  max_detail_lookups: 80 # cuántos videos consultar en detalle (fecha, likes, suscriptores)
+
+analysis:
+  top_k: 24              # cuántos virales analizar a fondo con Claude
+  min_per_platform: 5    # mínimo por plataforma dentro del top_k (si hay)
+  download_videos: true  # descargar el video para extraer frames
+  transcribe: true       # usa faster-whisper si está instalado
+  whisper_model: "base"  # tiny | base | small (más grande = más lento)
+
+strategy:
+  n_ideas: 12

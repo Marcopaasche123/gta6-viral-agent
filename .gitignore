@@ -1,0 +1,10 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+data/runs/
+data/cache/
+data/media/
+output/**/*.html
+!output/.gitkeep
