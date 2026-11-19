@@ -48,15 +48,21 @@ def _stats(v: Video) -> str:
 def analyze_video(v: Video, claude, cfg: dict, run_dir: Path) -> dict:
     CACHE.mkdir(parents=True, exist_ok=True)
     cached = CACHE / f"{v.key}.json"
-    if cached.exists():
-        return json.loads(cached.read_text(encoding="utf-8"))
-
     a_cfg = cfg.get("analysis", {})
+    want_video = a_cfg.get("download_videos", True)
+    if cached.exists():
+        prev = json.loads(cached.read_text(encoding="utf-8"))
+        # Si la vez anterior falló la descarga (solo miniatura), se reintenta.
+        if prev.get("_video") or not want_video:
+            return prev
+
     frames, transcript, lang = [], "", ""
-    if a_cfg.get("download_videos", True):
+    from_video = False
+    if want_video:
         path = media.download(v, DATA / "media")
         if path:
             frames = media.extract_frames(path, v.duration, DATA / "media" / "frames")
+            from_video = bool(frames)
             if a_cfg.get("transcribe", True):
                 transcript, lang = media.transcribe(path, a_cfg.get("whisper_model", "base"))
     if not frames:
@@ -78,6 +84,7 @@ def analyze_video(v: Video, claude, cfg: dict, run_dir: Path) -> dict:
     result = claude.json(SYSTEM, content, max_tokens=2000)
     result["_frames_usados"] = len(frames)
     result["_transcripcion"] = bool(transcript)
+    result["_video"] = from_video
     cached.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
     return result
 

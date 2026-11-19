@@ -40,7 +40,10 @@ def download(video: Video, folder: Path) -> Path | None:
         opts = {
             "quiet": True, "no_warnings": True,
             "outtmpl": str(folder / f"{video.key}.%(ext)s"),
-            "format": "best[height<=720][ext=mp4]/best[height<=720]/best",
+            # YouTube ya casi solo sirve video y audio por separado: se bajan
+            # ambos y ffmpeg los une. máx 1280 px por lado (horizontal o vertical).
+            "format": "bv*[height<=1280][width<=1280]+ba/b[height<=1280][width<=1280]/bv*+ba/b",
+            "merge_output_format": "mp4",
             "ffmpeg_location": ffmpeg_exe(),
         }
         with yt_dlp.YoutubeDL(opts) as ydl:
@@ -96,7 +99,16 @@ def transcribe(path: Path, model_size: str = "base") -> tuple[str, str]:
         if _whisper is None:
             log.info("Cargando Whisper (%s)...", model_size)
             _whisper = WhisperModel(model_size, device="cpu", compute_type="int8")
-        segments, info = _whisper.transcribe(str(path), vad_filter=True)
+        # Decodificamos el audio con nuestro ffmpeg (16 kHz mono) en vez de PyAV:
+        # algunas versiones de PyAV no son compatibles con faster-whisper.
+        import numpy as np
+        raw = subprocess.run([ffmpeg_exe(), "-nostdin", "-i", str(path), "-vn", "-ac", "1",
+                              "-ar", "16000", "-f", "s16le", "-"],
+                             capture_output=True, check=True).stdout
+        audio = np.frombuffer(raw, np.int16).astype(np.float32) / 32768.0
+        if audio.size == 0:
+            return "", ""
+        segments, info = _whisper.transcribe(audio, vad_filter=True)
         text = " ".join(f"[{s.start:.1f}s] {s.text.strip()}" for s in segments)
         return text[:4000], info.language or ""
     except Exception as e:
