@@ -118,6 +118,31 @@ def load_subs(path: Path | None, offset: float = 0.0) -> list[tuple[float, str]]
     return lines
 
 
+def whisper_windows(audio: Path, times: list[float], before: float = 35, after: float = 15,
+                    model_size: str = "base") -> list[tuple[float, str]]:
+    """Si el VOD no tiene subtítulos: transcribe con Whisper SOLO los trozos alrededor de cada pico."""
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError:
+        log.warning("Sin subtítulos y sin faster-whisper: Claude elegirá sin transcripción")
+        return []
+    model = WhisperModel(model_size, device="cpu", compute_type="int8")
+    lines = []
+    for k, t in enumerate(times, 1):
+        a = max(t - before, 0)
+        raw = subprocess.run([ffmpeg_exe(), "-nostdin", "-loglevel", "error", "-ss", f"{a:.1f}", "-t",
+                              f"{before + after:.1f}", "-i", str(audio), "-vn", "-ac", "1", "-ar", "16000",
+                              "-f", "s16le", "-"], capture_output=True).stdout
+        if not raw:
+            continue
+        x = np.frombuffer(raw, np.int16).astype(np.float32) / 32768.0
+        segs, _ = model.transcribe(x, language="en", vad_filter=False)
+        lines += [(a + s.start, s.text.strip()) for s in segs if s.text.strip()]
+        if k % 10 == 0:
+            log.info("Whisper: %d/%d picos transcritos", k, len(times))
+    return sorted(set(lines))
+
+
 def text_between(subs, a: float, b: float) -> str:
     return " ".join(t for s, t in subs if a <= s < b)
 
@@ -210,6 +235,16 @@ def detect(url: str, cfg: dict, claude=None, start=None, end=None, top: int = 40
     subs = load_subs(meta["subs"], meta["offset"])
     log.info("Audio: %s analizado, %d líneas de subtítulos", _fmt(len(db) * WIN), len(subs))
     picks = candidates(db, subs, top=top)
+    if not subs and picks:
+        log.info("El VOD no tiene subtítulos: transcribiendo %d picos con Whisper...", len(picks))
+        subs = whisper_windows(meta["audio"], [p["t"] for p in picks])
+        for p in picks:
+            t = p["t"]
+            p["contexto"] = text_between(subs, t - 35, t - 3)[-700:]
+            p["en_el_pico"] = text_between(subs, t - 3, t + 12)[:500]
+            p["kw"] = len(_WORD_RE.findall(p["en_el_pico"].lower()))
+            p["score"] = round(p["score"] + 0.35 * min(p["kw"], 8), 2)
+        picks.sort(key=lambda p: p["score"], reverse=True)
     off = meta["offset"]
     for p in picks:
         p["t"] = round(p["t"] + off, 1)
