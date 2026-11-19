@@ -88,7 +88,12 @@ def make_brief(camp: dict, claude, cfg: dict, max_clips: int = 6) -> dict:
     info = {k: camp.get(k) for k in ("title", "brand", "type", "rate_label", "budget_total", "budget_available",
                                      "progress_pct", "creators", "submissions", "views_today", "platforms",
                                      "requires_application", "description")}
-    prompt = ("CAMPAÑA:\n" + json.dumps(info, ensure_ascii=False, indent=1)
+    # Reglas completas (si el usuario las guardó en data/campaigns/rules/<id8>.txt): mandan sobre todo lo demás.
+    rules_f = DATA / "campaigns" / "rules" / f"{camp['id'][:8]}.txt"
+    if rules_f.exists():
+        info["reglas_oficiales_completas"] = rules_f.read_text(encoding="utf-8")
+    prompt = ("CAMPAÑA (si hay 'reglas_oficiales_completas', cúmplelas al pie de la letra; prevalecen sobre "
+              "cualquier patrón de la competencia):\n" + json.dumps(info, ensure_ascii=False, indent=1)
               + "\n\nCLIPS TOP DE ESTA CAMPAÑA (analizados):\n" + json.dumps(analyses, ensure_ascii=False, indent=1)
               + "\n\nPATRONES GENERALES DEL NICHO GTA 6 (radar):\n" + json.dumps(general, ensure_ascii=False)[:6000]
               + "\n\nDevuelve un JSON con exactamente estas claves:\n" + json.dumps(SCHEMA, ensure_ascii=False, indent=1))

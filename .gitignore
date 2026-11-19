@@ -8,3 +8,5 @@ data/cache/
 data/media/
 output/**/*.html
 !output/.gitkeep
+data/campaigns/
+data/latest_run.txt
