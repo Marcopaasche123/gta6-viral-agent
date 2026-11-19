@@ -143,8 +143,12 @@ def cmd_check(cfg):
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="gta6agent", description="Radar de videos virales de GTA 6")
-    p.add_argument("command", choices=["run", "scout", "analyze", "report", "check", "campaigns", "brief"])
-    p.add_argument("target", nargs="?", help="brief: id (primeros caracteres) o nombre de la campaña")
+    p.add_argument("command", choices=["run", "scout", "analyze", "report", "check", "campaigns", "brief", "peaks"])
+    p.add_argument("target", nargs="?", help="brief: id/nombre de la campaña · peaks: URL del VOD")
+    p.add_argument("--start", type=float, help="peaks: segundo inicial del VOD a analizar")
+    p.add_argument("--end", type=float, help="peaks: segundo final del VOD a analizar")
+    p.add_argument("--clips", type=int, default=12, help="peaks: cuántos clips elegir")
+    p.add_argument("--rules", default="1d2bcb00", help="peaks: id8 de la campaña cuyas reglas aplicar")
     p.add_argument("-p", "--platforms", help="tiktok,instagram,youtube (por defecto todas)")
     p.add_argument("-c", "--config", help="ruta a config.yaml")
     p.add_argument("--no-open", action="store_true", help="no abrir el dashboard en el navegador")
@@ -176,6 +180,25 @@ def main(argv=None):
         if not a.target:
             sys.exit("Uso: python -m gta6agent brief <id-o-nombre-de-campaña>")
         cmd_brief(cfg, a.target, not a.no_open)
+    elif a.command == "peaks":
+        if not a.target:
+            sys.exit("Uso: python -m gta6agent peaks <URL del VOD> [--start s --end s]")
+        cmd_peaks(cfg, a.target, a.start, a.end, a.clips, a.rules, not a.no_open)
+
+
+def cmd_peaks(cfg, url, start=None, end=None, n=12, rules=None, open_browser=True):
+    from .peaks import build_page, detect
+    claude = _claude(cfg) if cfg["_env"]["ANTHROPIC_API_KEY"] else None
+    result = detect(url, cfg, claude, start, end, n=n, rules_id=rules)
+    path = build_page(result)
+    for i, c in enumerate(result["clips"] or result["candidatos"][:n], 1):
+        a = int(c.get("inicio_s", c["t"] - 3)); b = int(c.get("fin_s", c["t"] + 25))
+        print(f"{i:2}. {a//3600}:{a%3600//60:02d}:{a%60:02d}  ({b-a:2}s)  Ssemble {a}-{b}  "
+              f"{c.get('hook_pantalla', '')}")
+    print("Página:", path)
+    if open_browser:
+        webbrowser.open(path.resolve().as_uri())
+    return result
 
 
 def cmd_campaigns(cfg, open_browser=True):

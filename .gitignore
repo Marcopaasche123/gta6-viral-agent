@@ -10,3 +10,4 @@ output/**/*.html
 !output/.gitkeep
 data/campaigns/
 data/latest_run.txt
+data/peaks/
