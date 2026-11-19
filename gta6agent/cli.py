@@ -143,7 +143,8 @@ def cmd_check(cfg):
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="gta6agent", description="Radar de videos virales de GTA 6")
-    p.add_argument("command", choices=["run", "scout", "analyze", "report", "check"])
+    p.add_argument("command", choices=["run", "scout", "analyze", "report", "check", "campaigns", "brief"])
+    p.add_argument("target", nargs="?", help="brief: id (primeros caracteres) o nombre de la campaña")
     p.add_argument("-p", "--platforms", help="tiktok,instagram,youtube (por defecto todas)")
     p.add_argument("-c", "--config", help="ruta a config.yaml")
     p.add_argument("--no-open", action="store_true", help="no abrir el dashboard en el navegador")
@@ -169,6 +170,40 @@ def main(argv=None):
         run = cmd_scout(cfg, platforms)
         cmd_analyze(cfg, run)
         cmd_report(cfg, run, not a.no_open)
+    elif a.command == "campaigns":
+        cmd_campaigns(cfg, not a.no_open)
+    elif a.command == "brief":
+        if not a.target:
+            sys.exit("Uso: python -m gta6agent brief <id-o-nombre-de-campaña>")
+        cmd_brief(cfg, a.target, not a.no_open)
+
+
+def cmd_campaigns(cfg, open_browser=True):
+    from .campaigns import build_page, hunt
+    result = hunt(cfg)
+    path = build_page(result)
+    print(f"\nCAMPAÑAS GTA 6: {len(result['campaigns'])} activas | NUEVAS: {len(result['new'])}")
+    for c in result["campaigns"]:
+        flag = "NUEVA " if c["is_new"] else "      "
+        print(f"{flag}{c['id'][:8]}  {c['title'][:55]:55}  {c['type']:4} {c['rate_label']:6} "
+              f"${c['budget_available']:>8,.0f} libre  {c['creators']:>4} clippers  ${c['usd_per_clipper']:,.2f}/clipper")
+    print("Página:", path)
+    if open_browser:
+        webbrowser.open(path.resolve().as_uri())
+    return result
+
+
+def cmd_brief(cfg, target, open_browser=True):
+    from .director import build_brief_page, find_campaign, make_brief
+    camp = find_campaign(target)
+    brief = make_brief(camp, _claude(cfg), cfg)
+    out = DATA / "campaigns" / f"brief_{camp['id'][:8]}.json"
+    _save(out, brief)
+    path = build_brief_page(brief)
+    log.info("Brief listo: %s", path)
+    if open_browser:
+        webbrowser.open(path.resolve().as_uri())
+    return path
 
 
 if __name__ == "__main__":
