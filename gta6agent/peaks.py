@@ -202,7 +202,48 @@ cold open: el hook de texto plantea la pregunta y el contexto mínimo va despué
 reglas de la campaña (el streamer es el foco, nunca dejarlo mal, sin hate). Responde SOLO JSON."""
 
 
-def rank_with_claude(meta: dict, picks: list[dict], claude, rules: str = "", n: int = 12) -> list[dict]:
+def frame_at(src: str, t: float) -> bytes | None:
+    """Un fotograma (480 px) del VOD en el segundo t, sin descargar el vídeo."""
+    try:
+        out = subprocess.run([ffmpeg_exe(), "-nostdin", "-loglevel", "error", "-ss", f"{t:.1f}", "-i", src,
+                              "-frames:v", "1", "-vf", "scale=480:-2", "-f", "image2", "-c:v", "mjpeg", "-"],
+                             capture_output=True, timeout=90).stdout
+        return out or None
+    except Exception:
+        return None
+
+
+def gameplay_filter(url: str, clips: list[dict], claude) -> list[dict]:
+    """Mira un fotograma de cada clip y descarta los que no son partida de GTA 6 (dormido, IRL, menús)."""
+    import yt_dlp
+    from .llm import image_block
+    try:
+        with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True,
+                               "format": "bv*[height<=480]/b[height<=480]/worst"}) as ydl:
+            src = ydl.extract_info(url, download=False)["url"]
+    except Exception as e:
+        log.warning("Sin fotogramas (%s): no filtro por gameplay", e)
+        return clips
+    content, ids = [], []
+    for i, c in enumerate(clips):
+        img = frame_at(src, c["t"])
+        if img:
+            content += [{"type": "text", "text": f"Clip {i}:"}, image_block(img)]
+            ids.append(i)
+    if not ids:
+        return clips
+    content.append({"type": "text", "text": "Para cada clip: ¿se ve una partida de GTA 6 en pantalla (aunque sea "
+                    "con la cámara del streamer)? Devuelve JSON {\"gameplay\": [ids que SÍ], \"no\": {id: "
+                    "\"qué se ve\"}}"})
+    out = claude.json("Revisas fotogramas de streams. Responde SOLO JSON.", content, max_tokens=800)
+    ok = {int(x) for x in out.get("gameplay", [])}
+    for i, why in (out.get("no") or {}).items():
+        log.info("Descartado clip %s (no es gameplay): %s", i, why)
+    return [c for i, c in enumerate(clips) if i in ok or i not in ids]
+
+
+def rank_with_claude(meta: dict, picks: list[dict], claude, rules: str = "", n: int = 12,
+                     streamer: str = "Kai Cenat") -> list[dict]:
     view = [{"id": i, "t": _fmt(p["t"]), "t_s": p["t"], "fuerza": p["score"], "contexto": p["contexto"],
              "en_el_pico": p["en_el_pico"]} for i, p in enumerate(picks)]
     prompt = (f"VOD: {meta['title']}\n" + (f"REGLAS DE LA CAMPAÑA:\n{rules[:3000]}\n\n" if rules else "")
@@ -214,8 +255,9 @@ def rank_with_claude(meta: dict, picks: list[dict], claude, rules: str = "", n: 
                 "\"inicio_s\": segundo de inicio del clip (normalmente t_s-4 a t_s-1; antes si hace falta un "
                 "poco de setup, nunca más de 20 s antes), \"fin_s\": segundo final (clip de 15-35 s), "
                 "\"tipo\": \"susto|risa|shock|rage|wholesome|caos\", \"hook_pantalla\": \"texto corto en inglés "
-                "para los primeros 2 s, con tensión (ej. 'Kai was NOT ready 💀')\", \"titulo\": \"título del post "
-                "en inglés con 'Kai Cenat'\", \"por_que\": \"1 frase\", \"nota\": 1-10}] ordenados por nota}")
+                f"para los primeros 2 s, con tensión (ej. '{streamer.split()[0]} was NOT ready 💀')\", \"titulo\": "
+                f"\"título del post en inglés con '{streamer}'\", \"por_que\": \"1 frase\", \"nota\": 1-10}}] "
+                "ordenados por nota}")
     out = claude.json(SYSTEM, prompt, max_tokens=4000)
     res = []
     for c in out.get("clips", []):
@@ -228,7 +270,7 @@ def rank_with_claude(meta: dict, picks: list[dict], claude, rules: str = "", n: 
 
 
 def detect(url: str, cfg: dict, claude=None, start=None, end=None, top: int = 40, n: int = 12,
-           rules_id: str | None = None) -> dict:
+           rules_id: str | None = None, streamer: str = "Kai Cenat") -> dict:
     meta = fetch(url, start, end)
     log.info("Midiendo volumen...")
     db = loudness(meta["audio"])
@@ -252,7 +294,9 @@ def detect(url: str, cfg: dict, claude=None, start=None, end=None, top: int = 40
     if rules_id:
         rf = DATA / "campaigns" / "rules" / f"{rules_id}.txt"
         rules = rf.read_text(encoding="utf-8") if rf.exists() else ""
-    clips = rank_with_claude(meta, picks, claude, rules, n) if claude and picks else []
+    clips = rank_with_claude(meta, picks, claude, rules, n + 6, streamer) if claude and picks else []
+    if clips:
+        clips = gameplay_filter(url, clips, claude)[:n]
     result = {"video": {k: (str(v) if isinstance(v, Path) else v) for k, v in meta.items()},
               "candidatos": picks, "clips": clips}
     WORK.mkdir(parents=True, exist_ok=True)
