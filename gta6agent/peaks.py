@@ -202,6 +202,19 @@ cold open: el hook de texto plantea la pregunta y el contexto mínimo va despué
 reglas de la campaña (el streamer es el foco, nunca dejarlo mal, sin hate). Responde SOLO JSON."""
 
 
+LESSONS = """LO QUE HA FUNCIONADO EN NUESTRA CUENTA (datos reales, prioriza esto):
+- Mejores: reconocer en directo una escena del tráiler/momento icónico ("knew EXACTLY what this scene was"),
+  un fail con arrepentimiento inmediato (probar algo y lamentarlo al segundo), echarse atrás de una misión
+  por miedo, peligro inesperado (caimán). El mejor engagement: el streamer se cree un crack y falla al instante
+  (Curry -> double rim).
+- Peores: reacciones tibias sin payoff claro, momentos que necesitan mucho contexto.
+- Lo que rompe: momentos de HISTORIA (final del juego, muertes de personajes, traiciones, giros, créditos),
+  primeras veces (primer atraco, primera persecución de 5 estrellas), rage/gritos, sustos, y la pregunta
+  implícita "¿qué ha pasado?" resuelta en <25 s. Prefiere un payoff visible en los últimos 3 s (loop).
+
+"""
+
+
 def frame_at(src: str, t: float) -> bytes | None:
     """Un fotograma (480 px) del VOD en el segundo t, sin descargar el vídeo."""
     try:
@@ -247,6 +260,7 @@ def rank_with_claude(meta: dict, picks: list[dict], claude, rules: str = "", n: 
     view = [{"id": i, "t": _fmt(p["t"]), "t_s": p["t"], "fuerza": p["score"], "contexto": p["contexto"],
              "en_el_pico": p["en_el_pico"]} for i, p in enumerate(picks)]
     prompt = (f"VOD: {meta['title']}\n" + (f"REGLAS DE LA CAMPAÑA:\n{rules[:3000]}\n\n" if rules else "")
+              + LESSONS
               + "Candidatos detectados por picos de volumen/reacción (t_s = segundo del pico en el VOD; "
                 "los subtítulos automáticos pueden tener errores):\n"
               + json.dumps(view, ensure_ascii=False, indent=1)
