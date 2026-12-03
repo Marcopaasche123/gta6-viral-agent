@@ -1,0 +1,17 @@
+{
+  "reaction_full": {
+    "a": 26.0, "b": 55.6, "mode": "full", "cx": 940,
+    "hook": "STREAMER RATES GTA 6\nAFTER BEATING IT",
+    "words": {"37.5": "8...", "41.88": "8.8!"}
+  },
+  "heist_split": {
+    "a": 11.5, "b": 44.6, "mode": "split", "cam": [150, 0, 345, 285], "game_cx": 960, "game_y": 290,
+    "hook": "OPENING THE VAULT\nIN GTA 6",
+    "fix": {"DAMN": "D*MN"},
+    "cta": "FOLLOW THE STREAMER\nON TWITCH"
+  },
+  "branded_split": {
+    "a": 4.6, "b": 38.0, "mode": "split", "cam": [0, 100, 420, 330], "game_cx": 1060, "overlay": true,
+    "hook": "ACCIDENTALLY BLEW UP\nA BANK IN GTA 6"
+  }
+}

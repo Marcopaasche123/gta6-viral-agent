@@ -11,3 +11,10 @@ output/**/*.html
 data/campaigns/
 data/latest_run.txt
 data/peaks/
+# third-party campaign rules and brand assets (not redistributable)
+docs/campaigns/
+docs/PLAYBOOK.md
+assets/
+# local clip work
+raw/
+output/clips/

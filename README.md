@@ -1,81 +1,70 @@
-# GTA 6 · Radar viral 🎮📈
+# AI Clipping Agents 🎮✂️
 
-Agentes que encuentran los videos de **GTA 6** que se están haciendo virales en **TikTok, YouTube Shorts e Instagram Reels**, los analizan a fondo (hook, formato, estructura, por qué funcionaron) y te dan **ideas de videos listas para grabar**, en español e inglés.
+A Python multi-agent pipeline that runs a short-form clipping operation end to end: it finds paid clipping campaigns, picks the best moments from long livestreams, edits them into vertical shorts, and researches what is going viral in the niche. Built for GTA 6 content, but the niche lives in `config.yaml`.
+
+> 🇪🇸 Versión en español: [README.es.md](README.es.md)
 
 ```
-Scout ──► Score ──► Analista ──► Estratega ──► Dashboard
-(Apify +   (qué tan  (Claude ve     (patrones +    (output/
- yt-dlp)   viral)    frames +       ideas con      dashboard.html)
-                     transcript)    hooks)
+            ┌──────────────┐   ┌───────────────┐   ┌───────────────┐   ┌─────────────────┐
+ campaigns ─► Campaign     ├──►│ Director      ├──►│ Peak detector ├──►│ Vertical editor │──► Shorts / Reels
+            │ hunter       │   │ (brief/rules) │   │ (stream VODs) │   │ (FFmpeg)        │
+            └──────────────┘   └───────────────┘   └───────────────┘   └─────────────────┘
+
+ viral radar:  Scout ──► Score ──► Analyst ──► Strategist ──► Dashboard
 ```
 
-| Agente | Qué hace |
+## What each agent does
+
+| Module | Role |
 |---|---|
-| **Scout** | Busca por hashtags y búsquedas (`config.yaml`) en TikTok e Instagram (vía Apify) y YouTube Shorts (yt-dlp, gratis). |
-| **Score** | Filtra los últimos N días y calcula un score por plataforma: velocidad (vistas/hora), vistas, *outlier* (vistas ÷ seguidores) y engagement. |
-| **Analista** | Descarga cada viral del top, saca frames del hook (0 s, 1 s, 2,5 s), del medio y del cierre, transcribe el audio (opcional) y Claude lo desarma. |
-| **Estratega** | Cruza todos los análisis: patrones, hooks ganadores, formatos, hashtags, huecos en español e ideas con guion. |
-| **Dashboard** | Página HTML con 3 pestañas: *Ideas para ti*, *Patrones* y *Virales analizados*. |
+| `campaigns.py` | **Campaign hunter.** Lists active paid campaigns (CPM / pool), remaining budget, clippers per campaign and expected $ per clipper, and flags new ones. |
+| `director.py` | **Director.** Uses Claude to turn a campaign's official rules into an editing brief: required hashtags, overlays, captions, audience requirements. |
+| `peaks.py` | **Peak detector.** Downloads only the audio + auto-subtitles of a multi-hour VOD (yt-dlp), measures loudness against a rolling 60 s baseline, adds signals from reaction words, laughter and speech rate, filters out non-gameplay frames, and lets Claude choose the exact cut, hook and title. Falls back to Whisper on the candidate windows when a VOD has no subtitles. |
+| `tools/vertical_editor.py` | **Vertical editor.** Builds 1080×1920 shorts with FFmpeg: single crop or facecam-over-gameplay split, word-by-word animated captions, on-screen hook, end CTA and brand overlay. |
+| `scout.py` + `scoring.py` | **Viral radar.** Scrapes TikTok and Instagram (Apify) and YouTube Shorts (yt-dlp), then ranks videos per platform by view velocity, views, outlier ratio (views ÷ followers) and engagement. |
+| `analyst.py` | Claude (vision) breaks down each top video from keyframes + transcript: hook, format, structure, why it worked. Results are cached. |
+| `strategist.py` | Finds cross-video patterns and produces ready-to-shoot video ideas. |
+| `dashboard.py` | Self-contained HTML report. |
 
-## 1. Requisitos
-- Windows, macOS o Linux con **Python 3.10+**
-- Cuenta de **Apify** (plan gratis ≈ $5/mes de crédito) → [console.apify.com](https://console.apify.com) → *Settings → API & Integrations* → copia el *Personal API token*
-- API key de **Anthropic** → [console.anthropic.com](https://console.anthropic.com) → *API Keys* (pago por uso; una corrida completa ≈ $0,30–1)
+Day-to-day publishing (uploading to each platform, submitting to campaigns, tracking views and budgets) is run by Claude agents following a written operating procedure, with a human in the loop for logins, payments and analytics proof.
 
-## 2. Instalación (Windows)
-```bat
-git clone https://github.com/Marcopaasche123/gta6-viral-agent.git
-cd gta6-viral-agent
-setup.bat
-```
-`setup.bat` crea el entorno virtual, instala dependencias, crea `.env` y verifica todo. Abre `.env` y pega tus claves:
-```
-APIFY_TOKEN=apify_api_...
-ANTHROPIC_API_KEY=sk-ant-...
-```
+## Results
 
-<details><summary>macOS / Linux</summary>
+First month (Nov–Dec 2026): 68 clips submitted to 5 paid clipping campaigns (10 joined), published on YouTube Shorts, Instagram Reels and TikTok.
+
+## Quickstart
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt   # + pip install faster-whisper (opcional)
-cp .env.example .env              # y pega tus claves
+python -m venv .venv && source .venv/bin/activate   # Windows: setup.bat
+pip install -r requirements.txt                     # optional: pip install faster-whisper
+cp .env.example .env                                # add APIFY_TOKEN and ANTHROPIC_API_KEY
 python -m gta6agent check
 ```
-</details>
 
-## 3. Uso
-```bat
-run.bat                                   :: pipeline completo y abre el dashboard
-```
-o paso a paso:
 ```bash
-python -m gta6agent check                 # verifica claves y conexión
-python -m gta6agent scout                 # busca + puntúa (data/runs/<fecha>/)
-python -m gta6agent analyze               # analiza el top con Claude
-python -m gta6agent report                # patrones + ideas + dashboard
-python -m gta6agent run -p youtube        # solo YouTube (no gasta Apify)
+python -m gta6agent campaigns                 # active campaigns + new ones
+python -m gta6agent brief <campaign-id>       # editing brief from the campaign rules
+python -m gta6agent peaks <VOD-url> --rules <campaign-id>   # best moments to clip
+python tools/vertical_editor.py tools/clips.example.json --src raw --out output/clips
+python -m gta6agent run                       # viral radar: scout → analyze → report
 ```
-Recomendado: correrlo **2–3 veces por semana**. Los análisis se guardan en caché, así que no pagas dos veces por el mismo video.
 
-## 4. Configuración (`config.yaml`)
-- `tiktok/instagram/youtube`: hashtags, búsquedas y cantidad de resultados
-- `days_back`: antigüedad máxima (por defecto 14 días)
-- `analysis.top_k`: cuántos virales analizar a fondo (más = más caro)
-- `analysis.transcribe`: transcribir audio con Whisper (requiere `pip install faster-whisper`)
-- Cambiar de nicho = cambiar hashtags, búsquedas y `context`.
+## Configuration
 
-## Costes aproximados por corrida
-| Servicio | Coste |
-|---|---|
-| Apify TikTok (~300 videos) | ≈ $0,50–1,50 |
-| Apify Instagram (~200 posts + perfiles) | ≈ $0,50–1 |
-| YouTube (yt-dlp) | gratis |
-| Claude (24 análisis + estrategia) | ≈ $0,30–1 |
+`config.yaml` holds the niche: hashtags, search queries, look-back window, how many videos to analyze and whether to transcribe. Changing niche means changing that file only.
 
-## Notas
-- Usa las ideas para crear **contenido propio** (tu gameplay, tu comentario, tu edición). Re-subir clips ajenos te expone a reclamos de copyright y a que la plataforma no te monetice.
-- Si algún actor de Apify cambia sus parámetros, ajústalo en `extra_input` dentro de `config.yaml`.
-- Tests offline: `python -m unittest discover -s tests -v`
+## Tests
 
-Licencia: MIT
+Offline tests (no network, no API keys, Claude mocked):
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Stack
+
+Python · Claude API (text + vision) · yt-dlp · FFmpeg · NumPy · faster-whisper · Apify · PyYAML
+
+## License
+
+MIT
