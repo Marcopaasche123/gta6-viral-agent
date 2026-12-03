@@ -1,4 +1,4 @@
-# AI Clipping Agents 🎮✂️
+# AI Clipping Agents 
 
 A Python multi-agent pipeline that runs a short-form clipping operation end to end: it finds paid clipping campaigns, picks the best moments from long livestreams, edits them into vertical shorts, and researches what is going viral in the niche. Built for GTA 6 content, but the niche lives in `config.yaml`.
 
@@ -30,7 +30,7 @@ Day-to-day publishing (uploading to each platform, submitting to campaigns, trac
 
 ## Results
 
-First month (Nov–Dec 2026): 68 clips submitted to 5 paid clipping campaigns (10 joined), published on YouTube Shorts, Instagram Reels and TikTok.
+First month (Nov–Dec 2026): 120 clips submitted to 10 paid clipping campaigns (10 joined), published on YouTube Shorts, Instagram Reels and TikTok.
 
 ## Quickstart
 
